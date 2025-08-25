@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Minimal Blog — A New Approach</title>
+    <meta name="description" content="A clean, responsive single-file blog frontend with categories, search, comments (localStorage), mock auth, and an an admin create-post panel." />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #10152B;
+            --panel: #1A2038;
+            --soft: #232B45;
+            --muted: #A8B4D4;
+            --text: #F8F9FB;
+            --brand: #2D5BFF;
+            --accent: #00D1A0;
+            --danger: #FF6B6B;
+            --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        html, body {
+            margin: 0;
+            height: 100%;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, Helvetica, sans-serif;
+            color: var(--text);
+            background-color: var(--bg);
+            overflow-x: hidden;
+            position: relative;
+            z-index: 1;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 16px;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* --- Animated Background --- */
+        .animated-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            z-index: -1;
+        }
+
+        .animated-background::before, .animated-background::after {
+            content: '';
+            position: absolute;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at center, rgba(45, 91, 255, 0.2) 0%, transparent 50%),
+                        radial-gradient(circle at 10% 90%, rgba(0, 209, 160, 0.2) 0%, transparent 50%);
+            animation: move-bg 60s infinite linear;
+            transform: scale(1.5);
+            opacity: 0.4;
+        }
+
+        .animated-background::after {
+            animation-delay: -30s;
+        }
+
+        @keyframes move-bg {
+            0% {
+                transform: translateX(0) translateY(0) rotate(0deg);
+            }
+            100% {
+                transform: translateX(100vw) translateY(100vh) rotate(360deg);
+            }
+        }
+        
+        /* --- Two-column static background --- */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 260px;
+            height: 100%;
+            background-color: var(--panel);
+            z-index: -2;
+        }
+        
+        /* --- Header --- */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: var(--bg);
+            border-bottom: 1px solid var(--soft);
+        }
+
+        .nav {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+        }
+
+        .logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--brand), #84A3FF);
+            box-shadow: var(--shadow);
+        }
+
+        .search {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--soft);
+            border: 1px solid var(--panel);
+            padding: 10px 12px;
+            border-radius: 14px;
+        }
+
+        .search input {
+            flex: 1;
+            background: transparent;
+            border: 0;
+            outline: 0;
+            color: var(--text);
+        }
+
+        .pill {
+            padding: 8px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--panel);
+            background: var(--soft);
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--muted);
+        }
+        .pill:hover {
+            background: var(--panel);
+        }
+
+        .pill[aria-pressed="true"] {
+            outline: 2px solid var(--brand);
+            background: rgba(45, 91, 255, .15);
+            color: var(--text);
+        }
+
+        .btn {
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--soft);
+            background: var(--panel);
+            color: var(--text);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .btn:hover {
+            background: var(--soft);
+        }
+
+        .btn.primary {
+            background: linear-gradient(180deg, var(--brand), #2243C7);
+            border: 0;
+            color: white;
+        }
+        .btn.primary:hover {
+            background: linear-gradient(180deg, var(--brand), #1C339C);
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+            background: none;
+        }
+        .hamburger span {
+            width: 22px;
+            height: 2px;
+            background: var(--text);
+            border-radius: 2px;
+        }
+
+        /* --- Layout --- */
+        .layout {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 22px;
+            margin: 18px auto;
+        }
+        
+        aside {
+            position: sticky;
+            top: 76px;
+            height: calc(100dvh - 100px);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .aside-card {
+            background: var(--panel);
+            border: 1px solid var(--soft);
+            border-radius: 16px;
+            padding: 14px;
+            box-shadow: var(--shadow);
+        }
+        
+        .aside-title {
+            font-weight: 600;
+            margin: 6px 0 8px;
+            color: var(--text);
+        }
+
+        .cat-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        main {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .hero {
+            background: linear-gradient(135deg, rgba(45, 91, 255, .15), rgba(0, 209, 160, .15));
+            border: 1px solid var(--soft);
+            padding: 22px;
+            border-radius: 18px;
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 18px;
+            align-items: center;
+        }
+
+        .hero h1 {
+            margin: 0 0 6px;
+            font-size: 28px;
+        }
+
+        .hero p {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .hero img {
+            width: 100%;
+            height: 170px;
+            object-fit: cover;
+            border-radius: 14px;
+            border: 1px solid var(--soft);
+        }
+
+        /* --- Cards --- */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--soft);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 14px 40px rgba(0, 0, 0, .4);
+        }
+
+        .thumb {
+            height: 160px;
+            background: #16202b url('https://images.unsplash.com/photo-1496307042754-b4aa456c4a2d?q=80&w=1200&auto=format&fit=crop') center/cover;
+        }
+
+        .card-body {
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .meta {
+            display: flex;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .title {
+            font-weight: 600;
+            font-size: 16px;
+            color: var(--text);
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--soft);
+            border: 1px solid var(--panel);
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        /* --- Post view --- */
+        .post {
+            display: none;
+        }
+
+        .post.active {
+            display: block;
+        }
+
+        .post h1 {
+            margin: 4px 0 8px;
+            font-size: 32px;
+            color: var(--text);
+        }
+
+        .post .meta {
+            margin-bottom: 10px;
+        }
+
+        .post .content {
+            line-height: 1.7;
+            color: var(--text);
+        }
+
+        /* --- Comments --- */
+        .comments {
+            margin-top: 20px;
+        }
+        
+        .comment {
+            padding: 10px 12px;
+            border: 1px solid var(--soft);
+            background: var(--panel);
+            border-radius: 12px;
+            margin-top: 8px;
+        }
+        .comment b {
+            color: var(--text);
+        }
+        
+        /* --- Admin --- */
+        .admin {
+            display: none;
+        }
+
+        .admin.active {
+            display: block;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin: 8px 0;
+        }
+
+        .field input, .field textarea, .field select {
+            background: var(--soft);
+            border: 1px solid var(--panel);
+            padding: 10px;
+            border-radius: 12px;
+            color: var(--text);
+            outline: none;
+        }
+        .field input:focus, .field textarea:focus, .field select:focus {
+            outline: 2px solid var(--brand);
+        }
+
+        .field textarea {
+            min-height: 140px;
+        }
+        
+        /* --- Auth Modal --- */
+        .modal {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, .6);
+            /* Give the modal a higher z-index than other elements */
+            z-index: 1000;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-card {
+            width: min(480px, 92vw);
+            background: var(--panel);
+            border: 1px solid var(--soft);
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: var(--shadow);
+        }
+        
+        /* --- Responsive --- */
+        @media (max-width: 1000px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+            aside {
+                position: static;
+                height: auto;
+            }
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        @media (max-width: 640px) {
+            .hamburger {
+                display: flex;
+            }
+            .search {
+                display: none;
+            }
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            .hero {
+                grid-template-columns: 1fr;
+            }
+        }
+        /* Collapsible sidebar */
+        .sidebar {
+            transition: max-height .35s ease;
+            overflow: hidden;
+        }
+        .sidebar.closed {
+            max-height: 0;
+        }
+        .sidebar.open {
+            max-height: 600px;
+        }
+    </style>
+</head>
+<body>
+    <!-- The new animated background container -->
+    <div class="animated-background"></div>
+    <!-- The new background for the left side -->
+    <div class="left-background"></div>
+
+    <header>
+        <div class="container nav">
+            <button class="hamburger btn" id="toggleSidebar" aria-label="Toggle sidebar" title="Menu">
+                <span></span><span></span><span></span>
+            </button>
+            <div class="brand"><div class="logo"></div> Minimal Blog</div>
+            <div class="search" role="search">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 21l-4.3-4.3" stroke="#b6c9df" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="7" stroke="#b6c9df" stroke-width="2"/></svg>
+                <input id="searchInput" placeholder="Search articles… (e.g. javascript, travel)"/>
+            </div>
+            <button class="btn" id="loginBtn">Login</button>
+            <button class="btn" id="logoutBtn" style="display:none">Logout</button>
+            <a class="btn" id="adminLink" href="#admin" style="display:none">Admin</a>
+        </div>
+    </header>
+
+    <div class="container layout">
+        <aside>
+            <div class="aside-card">
+                <div class="aside-title">Categories</div>
+                <div class="cat-list sidebar open" id="categoryList"></div>
+            </div>
+            <div class="aside-card">
+                <div class="aside-title">About</div>
+                <p style="margin:0;color:var(--muted)">A clean, responsive blog starter. Frontend only — data is stored in your browser (localStorage).</p>
+            </div>
+        </aside>
+
+        <main>
+            <section class="hero">
+                <div>
+                    <h1>Write. Share. Grow.</h1>
+                    <p>Search posts, filter by categories, read beautifully laid‑out articles, and leave comments. Login as <b>admin</b> to create posts.</p>
+                    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                        <button class="pill" data-filter="all" aria-pressed="true">All</button>
+                        <button class="pill" data-filter="Technology">Technology</button>
+                        <button class="pill" data-filter="Lifestyle">Lifestyle</button>
+                        <button class="pill" data-filter="Travel">Travel</button>
+                        <button class="pill" data-filter="Design">Design</button>
+                    </div>
+                </div>
+                <img src="https://images.unsplash.com/photo-1517433456452-f9633a875f6f?q=80&w=1200&auto=format&fit=crop" alt="Blog hero"/>
+            </section>
+
+            <section id="listView">
+                <div class="grid" id="postGrid"></div>
+            </section>
+
+            <article class="post" id="postView">
+                <button class="pill" onclick="navigateHome()">← Back</button>
+                <h1 id="postTitle"></h1>
+                <div class="meta" id="postMeta"></div>
+                <div class="chip" id="postCategory"></div>
+                <img id="postImage" style="width:100%;max-height:360px;object-fit:cover;border-radius:14px;border:1px solid var(--soft);margin:10px 0" alt="cover"/>
+                <div class="content" id="postContent"></div>
+
+                <section class="comments" id="commentsSection">
+                    <h3>Comments</h3>
+                    <form id="commentForm" onsubmit="addComment(event)">
+                        <div class="field"><input id="commentAuthor" placeholder="Your name" required></div>
+                        <div class="field"><textarea id="commentText" placeholder="Write a kind, helpful comment…" required></textarea></div>
+                        <button class="btn primary" type="submit">Post Comment</button>
+                    </form>
+                    <div id="commentList"></div>
+                </section>
+            </article>
+
+            <section class="admin" id="adminPanel">
+                <h2>Create Post</h2>
+                <form id="createForm" onsubmit="createPost(event)">
+                    <div class="field"><label>Title</label><input id="newTitle" required></div>
+                    <div class="field"><label>Category</label>
+                        <select id="newCategory" required>
+                            <option value="Technology">Technology</option>
+                            <option value="Lifestyle">Lifestyle</option>
+                            <option value="Travel">Travel</option>
+                            <option value="Design">Design</option>
+                        </select>
+                    </div>
+                    <div class="field"><label>Thumbnail URL</label><input id="newThumb" placeholder="https://…"></div>
+                    <div class="field"><label>Content (Markdown allowed for *italic* **bold** `code`)</label><textarea id="newContent" required></textarea></div>
+                    <button class="btn primary" type="submit">Publish</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <!-- Auth Modal -->
+    <div class="modal" id="authModal" aria-modal="true" role="dialog">
+        <div class="modal-card">
+            <h3 style="margin:0 0 8px">Login</h3>
+            <p style="margin:0 0 12px;color:var(--muted)">Tip: use <b>admin</b> / any password to unlock the Admin panel.</p>
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="field"><label>Username</label><input id="username" required></div>
+                <div class="field"><label>Password</label><input id="password" type="password" required></div>
+                <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end">
+                    <button class="btn" type="button" onclick="closeAuth()">Cancel</button>
+                    <button class="btn primary" type="submit">Login</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <script>
+        // Data Layer (localStorage)
+        const LS_KEYS = { posts: 'blog.posts', comments: 'blog.comments', user: 'blog.user' };
+
+        const demoPosts = [
+            { id: '1', title: 'Getting started with JavaScript in 2025', category: 'Technology', author: 'Alex Chen', date: '2025-06-10',
+                thumb: 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?q=80&w=1200&auto=format&fit=crop',
+                content: `JavaScript keeps evolving — here are the essentials to focus on today:\\n\\n- Modern syntax (let/const, arrow functions)\\n- Fetch API and async/await\\n- Modules and bundling basics\\n\\n> Learn by building — ship tiny projects weekly!` },
+            { id: '2', title: 'Designing with systems, not moods', category: 'Design', author: 'Priya Nair', date: '2025-05-02',
+                thumb: 'https://images.unsplash.com/photo-1503602642458-232111445657?q=80&w=1200&auto=format&fit=crop',
+                content: `Design systems reduce chaos and increase velocity.\\n\\n**Start small:** buttons, spacing, color tokens.\\n\\n**Evolve:** components, patterns, docs.` },
+            { id: '3', title: 'Slow travel: how to actually enjoy a city', category: 'Travel', author: 'Marco Ruiz', date: '2025-04-18',
+                thumb: 'https://images.unsplash.com/photo-1467269204594-9661b134dd2b?q=80&w=1200&auto=format&fit=crop',
+                content: `Ditch checklists. Pick a neighborhood, shop at the market, learn a greeting.\\n\\nYou’ll remember *moments*, not monuments.` },
+            { id: '4', title: 'Tiny habits for a calmer life', category: 'Lifestyle', author: 'Sara Lee', date: '2025-03-07',
+                thumb: 'https://images.unsplash.com/photo-1485217988980-11786ced9454?q=80&w=1200&auto=format&fit=crop',
+                content: `Five-min walks. Two-min tidy-ups. One glass of water on wake.\\n\\nSmall is sustainable.` }
+        ];
+
+        function getPosts() { return JSON.parse(localStorage.getItem(LS_KEYS.posts) || 'null') || demoPosts; }
+        function setPosts(p) { localStorage.setItem(LS_KEYS.posts, JSON.stringify(p)); }
+        function getComments() { return JSON.parse(localStorage.getItem(LS_KEYS.comments) || '{}'); }
+        function setComments(c) { localStorage.setItem(LS_KEYS.comments, JSON.stringify(c)); }
+        function getUser() { return JSON.parse(localStorage.getItem(LS_KEYS.user) || 'null'); }
+        function setUser(u) { localStorage.setItem(LS_KEYS.user, JSON.stringify(u)); renderAuth(); }
+
+        const grid = document.getElementById('postGrid');
+        const listView = document.getElementById('listView');
+        const postView = document.getElementById('postView');
+        const toggleSidebarBtn = document.getElementById('toggleSidebar');
+        const categoryList = document.getElementById('categoryList');
+        const searchInput = document.getElementById('searchInput');
+        const categories = ['Technology', 'Design', 'Travel', 'Lifestyle'];
+
+        function createCategoryChips() {
+            categoryList.innerHTML = '';
+            categories.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.className = 'pill';
+                btn.textContent = cat;
+                btn.dataset.filter = cat;
+                btn.addEventListener('click', () => { selectFilter(cat); });
+                categoryList.appendChild(btn);
+            });
+        }
+
+        let activeFilter = 'all';
+        function selectFilter(f) {
+            activeFilter = f;
+            document.querySelectorAll('[data-filter]').forEach(el => {
+                el.setAttribute('aria-pressed', String(el.dataset.filter === f));
+            });
+            renderList();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderList() {
+            const q = (searchInput?.value || '').toLowerCase().trim();
+            const posts = getPosts().filter(p => {
+                const matchesCat = activeFilter === 'all' || p.category === activeFilter;
+                const matchesQ = !q || [p.title, p.category, p.author, p.content].join(' ').toLowerCase().includes(q);
+                return matchesCat && matchesQ;
+            }).sort((a, b) => b.date.localeCompare(a.date));
+
+            grid.innerHTML = posts.map(p => `
+                <article class="card" onclick="openPost('${p.id}')">
+                    <div class="thumb" style="background-image:url('${p.thumb || ''}')"></div>
+                    <div class="card-body">
+                        <div class="meta"><span>${new Date(p.date).toLocaleDateString()}</span> • <span>${p.author}</span></div>
+                        <div class="title">${escapeHTML(p.title)}</div>
+                        <div class="chip" style="width:max-content;margin-top:6px">${p.category}</div>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        function openPost(id) {
+            const p = getPosts().find(x => x.id === id);
+            if (!p) return;
+            listView.style.display = 'none';
+            postView.classList.add('active');
+            document.getElementById('postTitle').textContent = p.title;
+            document.getElementById('postMeta').textContent = `${new Date(p.date).toLocaleDateString()} • ${p.author}`;
+            document.getElementById('postCategory').textContent = p.category;
+            document.getElementById('postImage').src = p.thumb || '';
+            document.getElementById('postContent').innerHTML = renderMarkdown(p.content);
+            postView.dataset.postId = p.id;
+            renderComments();
+            location.hash = `#post-${p.id}`;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function navigateHome() {
+            postView.classList.remove('active');
+            listView.style.display = 'block';
+            location.hash = '#home';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function routeFromHash() {
+            const h = location.hash;
+            if (h.startsWith('#post-')) {
+                const id = h.replace('#post-', '');
+                openPost(id);
+            } else if (h === "#admin") {
+                showAdmin(true);
+            } else {
+                navigateHome();
+            }
+        }
+
+        function renderComments() {
+            const id = postView.dataset.postId;
+            if (!id) return;
+            const comments = getComments()[id] || [];
+            const list = document.getElementById('commentList');
+            list.innerHTML = comments.map(c => `<div class='comment'><b>${escapeHTML(c.author)}</b> <span style='color:var(--muted)'>• ${new Date(c.date).toLocaleString()}</span><div style='margin-top:6px'>${escapeHTML(c.text)}</div></div>`).join('');
+        }
+        
+        function addComment(e) {
+            e.preventDefault();
+            const id = postView.dataset.postId;
+            if (!id) return;
+            const author = document.getElementById('commentAuthor').value.trim();
+            const text = document.getElementById('commentText').value.trim();
+            if (!author || !text) return;
+            const comments = getComments();
+            comments[id] = comments[id] || [];
+            comments[id].push({ author, text, date: new Date().toISOString() });
+            setComments(comments);
+            e.target.reset();
+            renderComments();
+        }
+
+        const adminPanel = document.getElementById('adminPanel');
+        const adminLink = document.getElementById('adminLink');
+        const loginBtn = document.getElementById('loginBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const authModal = document.getElementById('authModal');
+
+        function renderAuth() {
+            const u = getUser();
+            const isAdmin = !!u && u.username === 'admin';
+            adminLink.style.display = isAdmin ? 'inline-block' : 'none';
+            loginBtn.style.display = u ? 'none' : 'inline-block';
+            logoutBtn.style.display = u ? 'inline-block' : 'none';
+            if (!isAdmin) showAdmin(false);
+        }
+        
+        function showAdmin(show) { adminPanel.classList.toggle('active', !!show); if (show) location.hash = '#admin'; }
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            setUser({ username });
+            closeAuth();
+            if (username === 'admin') showAdmin(true);
+        }
+        function openAuth() { authModal.classList.add('active'); }
+        function closeAuth() { authModal.classList.remove('active'); }
+
+        loginBtn.addEventListener('click', openAuth);
+        logoutBtn.addEventListener('click', () => { setUser(null); localStorage.removeItem(LS_KEYS.user); renderAuth(); });
+        adminLink.addEventListener('click', (e) => { e.preventDefault(); showAdmin(true); });
+
+        function createPost(e) {
+            e.preventDefault();
+            const title = document.getElementById('newTitle').value.trim();
+            const category = document.getElementById('newCategory').value;
+            const thumb = document.getElementById('newThumb').value.trim();
+            const content = document.getElementById('newContent').value.trim();
+            if (!title || !content) return;
+            const posts = getPosts();
+            const id = String(Date.now());
+            posts.push({ id, title, category, thumb, content, author: getUser()?.username || 'You', date: new Date().toISOString().slice(0, 10) });
+            setPosts(posts);
+            (e.target).reset();
+            renderList();
+            openPost(id);
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+        }
+        function renderMarkdown(md) {
+            let html = md
+                .replace(/^> (.*)$/gm, '<blockquote>$1</blockquote>')
+                .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+                .replace(/\*(.*?)\*/g, '<i>$1</i>')
+                .replace(/`(.*?)`/g, '<code>$1</code>')
+                .replace(/\n- (.*)/g, '<ul><li>$1</li></ul>')
+                .replace(/\n\n/g, '<br/><br/>');
+            return html;
+        }
+
+        toggleSidebarBtn.addEventListener('click', () => {
+            const el = document.querySelector('.sidebar');
+            const isOpen = el.classList.contains('open');
+            el.classList.toggle('open', !isOpen);
+            el.classList.toggle('closed', isOpen);
+        });
+
+        searchInput?.addEventListener('input', () => renderList());
+        document.querySelectorAll('.pill[data-filter]').forEach(b => b.addEventListener('click', () => selectFilter(b.dataset.filter)));
+
+        createCategoryChips();
+        renderAuth();
+        renderList();
+        routeFromHash();
+        window.addEventListener('hashchange', routeFromHash);
+    </script>
+</body>
+</html>
